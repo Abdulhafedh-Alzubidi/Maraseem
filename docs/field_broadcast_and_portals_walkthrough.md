@@ -48,14 +48,14 @@
 ---
 
 ### 4. 🔗 دعم الروابط المستقلة (Standalone Direct Links)
-- تم ربط محرك الروابط في [`src/App.jsx`](file:///c:/Users/oahan/zawwijoona/src/App.jsx) بحيث يتعرف تلقائياً على معلمات الرابط `?portal=committee&committeeId=...`، ويقوم بفك تشفير بيانات اللجنة (`cdata`) مباشرة ليعرض واجهة المتطوعين على الهاتف فوراً وبشكل مستقل حتى لو لم يسجل المستخدم دخوله في التطبيق.
+- تم ربط محرك الروابط في [`src/App.jsx`](file:///c:/Users/oahan/maraseem/src/App.jsx) بحيث يتعرف تلقائياً على معلمات الرابط `?portal=committee&committeeId=...`، ويقوم بفك تشفير بيانات اللجنة (`cdata`) مباشرة ليعرض واجهة المتطوعين على الهاتف فوراً وبشكل مستقل حتى لو لم يسجل المستخدم دخوله في التطبيق.
 
 ---
 
 ## 📸 الملفات المحدثة والمضافة
-1. [src/components/CommandBroadcastHub.jsx](file:///c:/Users/oahan/zawwijoona/src/components/CommandBroadcastHub.jsx) (مركز البث الميداني)
-2. [src/components/CommitteePortalView.jsx](file:///c:/Users/oahan/zawwijoona/src/components/CommitteePortalView.jsx) (بوابة اللجنة للجوال)
-3. [src/components/CommitteeQrModal.jsx](file:///c:/Users/oahan/zawwijoona/src/components/CommitteeQrModal.jsx) (توليد ومشاركة رمز QR)
-4. [src/utils/portalHelpers.js](file:///c:/Users/oahan/zawwijoona/src/utils/portalHelpers.js) (دوال تشفير وفك تشفير الروابط السريعة)
-5. [src/components/MassWeddingDashboard.jsx](file:///c:/Users/oahan/zawwijoona/src/components/MassWeddingDashboard.jsx) (دمج التبديل وأزرار الوصول السريع والمعاينة)
-6. [src/App.jsx](file:///c:/Users/oahan/zawwijoona/src/App.jsx) (توجيه الروابط المستقلة وحفظ الكاش)
+1. [src/components/CommandBroadcastHub.jsx](file:///c:/Users/oahan/maraseem/src/components/CommandBroadcastHub.jsx) (مركز البث الميداني)
+2. [src/components/CommitteePortalView.jsx](file:///c:/Users/oahan/maraseem/src/components/CommitteePortalView.jsx) (بوابة اللجنة للجوال)
+3. [src/components/CommitteeQrModal.jsx](file:///c:/Users/oahan/maraseem/src/components/CommitteeQrModal.jsx) (توليد ومشاركة رمز QR)
+4. [src/utils/portalHelpers.js](file:///c:/Users/oahan/maraseem/src/utils/portalHelpers.js) (دوال تشفير وفك تشفير الروابط السريعة)
+5. [src/components/MassWeddingDashboard.jsx](file:///c:/Users/oahan/maraseem/src/components/MassWeddingDashboard.jsx) (دمج التبديل وأزرار الوصول السريع والمعاينة)
+6. [src/App.jsx](file:///c:/Users/oahan/maraseem/src/App.jsx) (توجيه الروابط المستقلة وحفظ الكاش)
