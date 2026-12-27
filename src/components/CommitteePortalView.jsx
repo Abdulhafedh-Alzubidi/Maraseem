@@ -13,14 +13,12 @@ import {
   Search,
   ArrowRight,
   Clock,
-  Sparkles,
   AlertTriangle,
   Award,
   ChevronDown,
   ChevronUp,
   Download,
   Printer,
-  FileImage,
 } from 'lucide-react';
 import { downloadDataUrlAsBlob, sanitizePhoneForTel } from '../utils/portalHelpers';
 
@@ -31,13 +29,12 @@ export default function CommitteePortalView({
   organizer = 'اللجنة العليا المنظمة',
   emergencyPhone = '',
   onBack = null,
-  isStandalone = false,
   isRtl = true,
 }) {
   const [memberSearch, setMemberSearch] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [showBadge, setShowBadge] = useState(false);
-  const [localTasks, setLocalTasks] = useState(() => {
+  const [localTasks] = useState(() => {
     if (committee?.tasks && committee.tasks.length > 0) {
       return committee.tasks;
     }
@@ -73,12 +70,6 @@ export default function CommitteePortalView({
   }
 
   const cleanPhone = (phone) => (phone ? phone.replace(/[^0-9]/g, '') : '');
-
-  const toggleTask = (taskId) => {
-    setLocalTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
-    );
-  };
 
   const handleCopyLink = async () => {
     try {
