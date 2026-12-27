@@ -3,6 +3,150 @@
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { auth } from '../firebase';
 
+export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_IMPORT_ROWS = 2000;
+const MAX_CDATA_LENGTH = 65536;
+
+export function isSafeQrDataUrl(dataUrl) {
+  if (typeof dataUrl !== 'string') return false;
+  const trimmed = dataUrl.trim();
+  if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(trimmed)) return true;
+  if (/^data:image\/svg\+xml(;charset=utf-8)?;base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    try {
+      const b64 = trimmed.slice(trimmed.indexOf(',') + 1);
+      const decoded = atob(b64);
+      if (/<script\b|javascript:|on\w+\s*=/i.test(decoded)) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (/^data:image\/svg\+xml(;charset=utf-8)?,/i.test(trimmed)) {
+    try {
+      const decoded = decodeURIComponent(trimmed.slice(trimmed.indexOf(',') + 1));
+      if (/<script\b|javascript:|on\w+\s*=/i.test(decoded)) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function isSafeImageUrl(url) {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizePhoneForTel(phone) {
+  if (typeof phone !== 'string') return '';
+  return phone.replace(/[^0-9+]/g, '');
+}
+
+export function sanitizeCsvCell(value) {
+  const str = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function getWeddingCacheKey(uid) {
+  return `zawwijoona_wedding_cache_${uid}`;
+}
+
+export function getMassWeddingCacheKey(uid) {
+  return `maraseem_latest_mass_wedding_data_${uid}`;
+}
+
+export function getCommitteeCacheKey(uid, committeeId) {
+  return `maraseem_com_${uid}_${committeeId}`;
+}
+
+export function getBroadcastTemplatesCacheKey(uid) {
+  return `maraseem_broadcast_templates_${uid}`;
+}
+
+export function clearUserLocalCaches(uid) {
+  try {
+    if (uid) {
+      localStorage.removeItem(getWeddingCacheKey(uid));
+      localStorage.removeItem(getMassWeddingCacheKey(uid));
+      localStorage.removeItem(getBroadcastTemplatesCacheKey(uid));
+    }
+    // Remove scoped committee keys for this user and any legacy unscoped keys
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      if (
+        (uid && key.startsWith(`maraseem_com_${uid}_`)) ||
+        key === 'maraseem_latest_mass_wedding_data' ||
+        key === 'maraseem_broadcast_templates' ||
+        (key.startsWith('maraseem_com_') && (!uid || !key.startsWith(`maraseem_com_${uid}_`)))
+      ) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function clampString(val, maxLen = 500) {
+  return typeof val === 'string' ? val.slice(0, maxLen) : '';
+}
+
+function validateCommitteePortalData(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const id = clampString(raw.id, 128);
+  if (!id) return null;
+
+  const tasks = Array.isArray(raw.tasks)
+    ? raw.tasks
+        .slice(0, 200)
+        .filter((t) => t && typeof t === 'object' && !Array.isArray(t))
+        .map((t, i) => ({
+          id: clampString(typeof t.id === 'string' || typeof t.id === 'number' ? String(t.id) : `t-${i}`, 64),
+          text: clampString(t.text, 500),
+          completed: Boolean(t.completed),
+        }))
+    : [];
+
+  const members = Array.isArray(raw.members)
+    ? raw.members
+        .slice(0, 1000)
+        .filter((m) => m && typeof m === 'object' && !Array.isArray(m))
+        .map((m, i) => ({
+          id: clampString(typeof m.id === 'string' || typeof m.id === 'number' ? String(m.id) : `m-${i}`, 64),
+          name: clampString(m.name, 200),
+          role: clampString(m.role, 200),
+          phone: clampString(m.phone, 40),
+        }))
+    : [];
+
+  return {
+    id,
+    name: clampString(raw.name, 200),
+    nameEn: clampString(raw.nameEn, 200),
+    leader: clampString(raw.leader, 200),
+    phone: clampString(raw.phone, 40),
+    location: clampString(raw.location, 300),
+    tasks,
+    members,
+    weddingTitle: clampString(raw.weddingTitle, 200) || 'العرس الجماعي الخيري',
+    weddingDate: clampString(raw.weddingDate, 40),
+    organizer: clampString(raw.organizer, 200) || 'اللجنة العليا المنظمة',
+  };
+}
+
 // رابط نقي وموجز جداً لضمان رمز QR سريع المسح وواضح على أي كاميرا هاتف
 export function getCleanCommitteePortalUrl(committee) {
   const baseUrl = window.location.origin + window.location.pathname;
@@ -52,36 +196,40 @@ export function getEncodedCommitteePortalUrl(committee, weddingInfo = {}) {
 
 // الرابط الرئيسي المستخدم للمشاركة والمزامنة
 export function generateCommitteePortalUrl(committee, weddingInfo = {}) {
-  // تخزين محلي فوري
-  try {
-    localStorage.setItem(
-      `maraseem_com_${committee.id}`,
-      JSON.stringify({
-        ...committee,
-        weddingTitle: weddingInfo?.title || 'العرس الجماعي الخيري',
-        weddingDate: weddingInfo?.date || '',
-        organizer: weddingInfo?.organizer || 'اللجنة العليا المنظمة',
-      })
-    );
-  } catch (e) {
-    console.warn(e);
+  // تخزين محلي فوري مرتبط بحساب المستخدم فقط
+  const uid = auth.currentUser?.uid;
+  if (uid && committee?.id) {
+    try {
+      localStorage.setItem(
+        getCommitteeCacheKey(uid, committee.id),
+        JSON.stringify({
+          ...committee,
+          weddingTitle: weddingInfo?.title || 'العرس الجماعي الخيري',
+          weddingDate: weddingInfo?.date || '',
+          organizer: weddingInfo?.organizer || 'اللجنة العليا المنظمة',
+        })
+      );
+    } catch (e) {
+      console.warn(e);
+    }
   }
 
   // إرجاع الرابط مع الكود المشفر الذاتي لضمان العمل 100% بدون حساب
   return getEncodedCommitteePortalUrl(committee, weddingInfo);
 }
 
-// فك تشفير البيانات المشفرة ذاتياً داخل الرابط
+// فك تشفير البيانات المشفرة ذاتياً داخل الرابط مع التحقق من الحجم والبنية
 export function decodeCommitteePortalData(cdata) {
-  if (!cdata) return null;
+  if (!cdata || typeof cdata !== 'string' || cdata.length > MAX_CDATA_LENGTH) return null;
   try {
     const decoded = decodeURIComponent(cdata);
+    if (decoded.length > MAX_CDATA_LENGTH) return null;
     const jsonStr = decodeURIComponent(
       Array.prototype.map
         .call(atob(decoded), (c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
         .join('')
     );
-    return JSON.parse(jsonStr);
+    return validateCommitteePortalData(JSON.parse(jsonStr));
   } catch (err) {
     console.error('Failed to decode committee portal data:', err);
     return null;

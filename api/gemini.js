@@ -5,9 +5,45 @@
 const MAX_PROMPT_CHARS = 8000;
 const RATE_LIMIT = 30; // requests per user per hour (best effort, per instance)
 const RATE_WINDOW_MS = 60 * 60 * 1000;
+const MAX_RATE_LOG_ENTRIES = 5000;
 const requestLog = new Map(); // uid -> number[] (timestamps)
 
+function getAllowedOrigins() {
+  const origins = new Set();
+  const configured = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  for (const o of configured) origins.add(o);
+  if (process.env.VERCEL_URL) {
+    origins.add(`https://${process.env.VERCEL_URL}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    origins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
+  return origins;
+}
+
+function pruneExpiredRateLog(now) {
+  for (const [key, timestamps] of requestLog) {
+    const active = timestamps.filter((t) => now - t < RATE_WINDOW_MS);
+    if (active.length === 0) {
+      requestLog.delete(key);
+    } else if (active.length !== timestamps.length) {
+      requestLog.set(key, active);
+    }
+  }
+}
+
 export function isRateLimited(uid, now = Date.now()) {
+  if (requestLog.size > MAX_RATE_LOG_ENTRIES) {
+    pruneExpiredRateLog(now);
+    while (requestLog.size >= MAX_RATE_LOG_ENTRIES) {
+      const oldestKey = requestLog.keys().next().value;
+      if (oldestKey === undefined) break;
+      requestLog.delete(oldestKey);
+    }
+  }
   const recent = (requestLog.get(uid) || []).filter((t) => now - t < RATE_WINDOW_MS);
   if (recent.length >= RATE_LIMIT) {
     requestLog.set(uid, recent);
@@ -40,6 +76,24 @@ export async function verifyFirebaseIdToken(idToken, apiKey, fetchFn = fetch) {
 }
 
 export default async function handler(req, res) {
+  const origin = req.headers?.origin;
+  const allowedOrigins = getAllowedOrigins();
+  if (origin) {
+    const host = req.headers?.host;
+    const isSameHost = host && (origin === `https://${host}` || origin === `http://${host}`);
+    if (!isSameHost && !allowedOrigins.has(origin)) {
+      return res.status(403).json({ error: 'Forbidden origin' });
+    }
+    res.setHeader?.('Access-Control-Allow-Origin', origin);
+    res.setHeader?.('Vary', 'Origin');
+    res.setHeader?.('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader?.('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  }
+
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end?.();
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
@@ -75,7 +129,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ simulated: true, text: 'Simulated AI response. Please add GEMINI_API_KEY to your server environment.' });
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: { maxOutputTokens: 1024 },
@@ -84,7 +138,10 @@ export default async function handler(req, res) {
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
       body: JSON.stringify(payload),
     });
 

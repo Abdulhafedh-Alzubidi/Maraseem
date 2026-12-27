@@ -15,6 +15,7 @@ import {
 import {
   getCleanCommitteePortalUrl,
   downloadDataUrlAsBlob,
+  isSafeQrDataUrl,
 } from '../utils/portalHelpers';
 
 export default function CommitteeQrModal({
@@ -50,7 +51,12 @@ export default function CommitteeQrModal({
     })
       .then((url) => {
         if (isMounted) {
-          setQrDataUrl(url);
+          if (isSafeQrDataUrl(url)) {
+            setQrDataUrl(url);
+          } else {
+            console.error('Rejected unsafe QR data URL');
+            setQrDataUrl('');
+          }
           setGenerating(false);
         }
       })
@@ -79,13 +85,13 @@ export default function CommitteeQrModal({
 
   // Download raw QR Code PNG
   const handleDownloadQrOnly = () => {
-    if (!qrDataUrl) return;
+    if (!isSafeQrDataUrl(qrDataUrl)) return;
     downloadDataUrlAsBlob(qrDataUrl, `QR-${committee.name || 'committee'}.png`);
   };
 
   // Download printable / savable branded badge card
   const handleDownloadCard = () => {
-    if (!qrDataUrl || !committee) return;
+    if (!isSafeQrDataUrl(qrDataUrl) || !committee) return;
 
     const canvas = document.createElement('canvas');
     canvas.width = 600;
@@ -164,54 +170,79 @@ export default function CommitteeQrModal({
   };
 
   const handlePrint = () => {
+    if (!isSafeQrDataUrl(qrDataUrl)) return;
     const printWindow = window.open('', '_blank', 'width=700,height=800');
     if (!printWindow) return;
+    printWindow.opener = null;
 
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html dir="rtl">
-        <head>
-          <title>طباعة رمز وبطاقة: ${committee.name}</title>
-          <style>
-            body { font-family: system-ui, -apple-system, sans-serif; text-align: center; padding: 30px; background: #fff; }
-            .card { max-width: 450px; margin: 0 auto; border: 2px solid #0f172a; border-radius: 20px; overflow: hidden; }
-            .header { background: #0f172a; color: white; padding: 20px; }
-            .title { color: #f59e0b; font-size: 16px; font-weight: bold; }
-            .name { font-size: 24px; font-weight: 900; margin-top: 5px; }
-            .qr-wrap { padding: 25px; background: white; }
-            .qr-wrap img { width: 260px; height: 260px; }
-            .meta { background: #f8fafc; padding: 15px; border-top: 1px solid #e2e8f0; }
-            .meta p { margin: 5px 0; font-size: 14px; }
-            .lead { font-weight: bold; color: #0f172a; font-size: 16px; }
-            @media print {
-              body { padding: 0; }
-              button { display: none; }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="card">
-            <div class="header">
-              <div class="title">${weddingTitle}</div>
-              <div class="name">${committee.name}</div>
-            </div>
-            <div class="qr-wrap">
-              <img src="${qrDataUrl}" alt="QR Code" />
-              <p style="font-size: 12px; color: #64748b; margin-top: 10px;">امسح بكاميرا الجوال للدخول المباشر إلى بوابة اللجنة</p>
-            </div>
-            <div class="meta">
-              <p style="color: #b45309; font-weight: bold; font-size: 12px;">المشرف المسؤول:</p>
-              <p class="lead">${committee.leader || '—'} ${committee.phone ? '(' + committee.phone + ')' : ''}</p>
-              ${committee.location ? `<p style="color: #64748b;">📍 ${committee.location}</p>` : ''}
-            </div>
-          </div>
-          <script>
-            window.onload = function() { window.print(); }
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
+    const pDoc = printWindow.document;
+    pDoc.documentElement.setAttribute('dir', 'rtl');
+    pDoc.title = `طباعة رمز وبطاقة: ${committee.name || ''}`;
+    pDoc.head.replaceChildren();
+    pDoc.body.replaceChildren();
+
+    const style = pDoc.createElement('style');
+    style.textContent = `
+      body { font-family: system-ui, -apple-system, sans-serif; text-align: center; padding: 30px; background: #fff; }
+      .card { max-width: 450px; margin: 0 auto; border: 2px solid #0f172a; border-radius: 20px; overflow: hidden; }
+      .header { background: #0f172a; color: white; padding: 20px; }
+      .title { color: #f59e0b; font-size: 16px; font-weight: bold; }
+      .name { font-size: 24px; font-weight: 900; margin-top: 5px; }
+      .qr-wrap { padding: 25px; background: white; }
+      .qr-wrap img { width: 260px; height: 260px; }
+      .qr-note { font-size: 12px; color: #64748b; margin-top: 10px; }
+      .meta { background: #f8fafc; padding: 15px; border-top: 1px solid #e2e8f0; }
+      .meta p { margin: 5px 0; font-size: 14px; }
+      .lead-label { color: #b45309; font-weight: bold; font-size: 12px; }
+      .lead { font-weight: bold; color: #0f172a; font-size: 16px; }
+      .location { color: #64748b; }
+      @media print {
+        body { padding: 0; }
+        button { display: none; }
+      }
+    `;
+    pDoc.head.appendChild(style);
+
+    const makeEl = (tag, className, text) => {
+      const el = pDoc.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined) el.textContent = text;
+      return el;
+    };
+
+    const card = makeEl('div', 'card');
+    const header = makeEl('div', 'header');
+    header.appendChild(makeEl('div', 'title', weddingTitle || ''));
+    header.appendChild(makeEl('div', 'name', committee.name || ''));
+    card.appendChild(header);
+
+    const qrWrap = makeEl('div', 'qr-wrap');
+    const img = pDoc.createElement('img');
+    img.src = qrDataUrl;
+    img.alt = 'QR Code';
+    qrWrap.appendChild(img);
+    qrWrap.appendChild(makeEl('p', 'qr-note', 'امسح بكاميرا الجوال للدخول المباشر إلى بوابة اللجنة'));
+    card.appendChild(qrWrap);
+
+    const meta = makeEl('div', 'meta');
+    meta.appendChild(makeEl('p', 'lead-label', 'المشرف المسؤول:'));
+    meta.appendChild(makeEl('p', 'lead', `${committee.leader || '—'} ${committee.phone ? '(' + committee.phone + ')' : ''}`));
+    if (committee.location) {
+      meta.appendChild(makeEl('p', 'location', `📍 ${committee.location}`));
+    }
+    card.appendChild(meta);
+
+    pDoc.body.appendChild(card);
+
+    const triggerPrint = () => {
+      printWindow.focus();
+      printWindow.print();
+    };
+    if (img.complete) {
+      triggerPrint();
+    } else {
+      img.addEventListener('load', triggerPrint, { once: true });
+    }
   };
 
   const cleanPhone = (committee.phone || '').replace(/[^0-9]/g, '');
@@ -264,7 +295,7 @@ export default function CommitteeQrModal({
               <div className="w-56 h-56 flex items-center justify-center text-gray-400 text-sm">
                 جاري توليد الرمز...
               </div>
-            ) : qrDataUrl ? (
+            ) : isSafeQrDataUrl(qrDataUrl) ? (
               <img
                 src={qrDataUrl}
                 alt={`QR code for ${committee.name}`}

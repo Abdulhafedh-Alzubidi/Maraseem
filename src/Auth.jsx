@@ -36,7 +36,7 @@ export default function Auth({ onLoginSuccess, toggleLang, isRtl }) {
     } catch (err) {
       // ترجمة وتبسيط أخطاء فايربيس للمستخدم
       if (err.code === 'auth/email-already-in-use') setError(isRtl ? 'هذا الإيميل مسجل مسبقاً!' : 'This email is already in use!');
-      else if (err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') setError(isRtl ? 'الإيميل أو كلمة المرور غير صحيحة' : 'Invalid email or password');
+      else if (err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') setError(isRtl ? 'الإيميل أو كلمة المرور غير صحيحة' : 'Invalid email or password');
       else if (err.code === 'auth/weak-password') setError(isRtl ? 'كلمة المرور ضعيفة، يجب أن تكون 6 أحرف على الأقل' : 'Weak password, must be at least 6 characters');
       else setError(isRtl ? 'حدث خطأ، يرجى المحاولة مرة أخرى' : 'An error occurred, please try again');
     } finally {

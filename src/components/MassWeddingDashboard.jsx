@@ -18,8 +18,26 @@ import {
 import CommandBroadcastHub from './CommandBroadcastHub';
 import CommitteeQrModal from './CommitteeQrModal';
 import CommitteePortalView from './CommitteePortalView';
-import { generateCommitteePortalUrl, syncCommitteeToPublicFirestore } from '../utils/portalHelpers';
+import {
+  generateCommitteePortalUrl,
+  syncCommitteeToPublicFirestore,
+  MAX_IMPORT_FILE_BYTES,
+  MAX_IMPORT_ROWS,
+  sanitizeCsvCell,
+  sanitizePhoneForTel,
+} from '../utils/portalHelpers';
 import { db } from '../firebase';
+
+function validateSpreadsheetFile(file, isRtl) {
+  const lower = (file?.name || '').toLowerCase();
+  if (!lower.endsWith('.xlsx') && !lower.endsWith('.xls') && !lower.endsWith('.csv')) {
+    return isRtl ? 'صيغة الملف غير مدعومة. يرجى اختيار .xlsx أو .xls أو .csv.' : 'Unsupported file type. Use .xlsx, .xls, or .csv.';
+  }
+  if (file.size > MAX_IMPORT_FILE_BYTES) {
+    return isRtl ? 'حجم الملف يتجاوز الحد الأقصى المسموح (5 ميجابايت).' : 'File size exceeds the 5 MB limit.';
+  }
+  return '';
+}
 
 export default function MassWeddingDashboard({
   data,
@@ -345,7 +363,7 @@ export default function MassWeddingDashboard({
       ['محمد عبدالله باوزير', '771234567', '08010023451', 'باوزير', 'حي الروضة - المكلا', '35', 'مكتمل', 'موثق', 'تم الاستلام', 'فاطمة أحمد', 'مستوفي جميع الوثائق الرسمية'],
       ['صالح علي بن محفوظ', '773456789', '08010045612', 'بن محفوظ', 'فوة القديمة', '40', 'مكتمل', 'قيد التوثيق', 'قيد التجهيز', 'مريم سالم', 'يحتاج متابعة توثيق العقد الشرعي']
     ];
-    const csvContent = '\uFEFF' + [headers.join(','), ...sampleRows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))].join('\n');
+    const csvContent = '\uFEFF' + [headers.map(sanitizeCsvCell).join(','), ...sampleRows.map(r => r.map(sanitizeCsvCell).join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -361,17 +379,26 @@ export default function MassWeddingDashboard({
     setBulkExcelGroomsFileName(file.name);
     setBulkExcelGroomsError('');
 
+    const fileError = validateSpreadsheetFile(file, isRtl);
+    if (fileError) {
+      setBulkExcelGroomsError(fileError);
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
-        const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary' });
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
         const wsname = wb.SheetNames[0];
         const ws = wb.Sheets[wsname];
         const dataRows = XLSX.utils.sheet_to_json(ws, { header: 1 });
 
         if (!dataRows || dataRows.length < 1) {
           setBulkExcelGroomsError(isRtl ? 'الملف فارغ.' : 'File is empty.');
+          return;
+        }
+        if (dataRows.length - 1 > MAX_IMPORT_ROWS) {
+          setBulkExcelGroomsError(isRtl ? `عدد الصفوف يتجاوز الحد المسموح (${MAX_IMPORT_ROWS} صف).` : `Row count exceeds the ${MAX_IMPORT_ROWS} row limit.`);
           return;
         }
 
@@ -445,7 +472,7 @@ export default function MassWeddingDashboard({
         setBulkExcelGroomsError(isRtl ? 'حدث خطأ أثناء قراءة الملف. تأكد من الصيغة الصحيحة.' : 'Error reading file.');
       }
     };
-    reader.readAsBinaryString(file);
+    reader.readAsArrayBuffer(file);
   };
 
   const handleConfirmBulkImportGrooms = () => {
@@ -509,7 +536,7 @@ export default function MassWeddingDashboard({
       ['فاطمة أحمد باوزير', 'أحمد سعيد باوزير', 'أب', '770987654', '771122334', '08010078901', 'باوزير', 'حي الروضة - المكلا', '30', 'مكتمل', 'موثق', 'محمد عبدالله باوزير', 'تأكيد حجز صالة النساء مسبقاً'],
       ['مريم سالم الكندي', 'سالم عمر الكندي', 'أب', '772334455', '', '08010099881', 'الكندي', 'الديس', '25', 'مكتمل', 'قيد التوثيق', 'صالح علي بن محفوظ', '']
     ];
-    const csvContent = '\uFEFF' + [headers.join(','), ...sampleRows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))].join('\n');
+    const csvContent = '\uFEFF' + [headers.map(sanitizeCsvCell).join(','), ...sampleRows.map(r => r.map(sanitizeCsvCell).join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -525,17 +552,26 @@ export default function MassWeddingDashboard({
     setBulkExcelBridesFileName(file.name);
     setBulkExcelBridesError('');
 
+    const fileError = validateSpreadsheetFile(file, isRtl);
+    if (fileError) {
+      setBulkExcelBridesError(fileError);
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
-        const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary' });
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
         const wsname = wb.SheetNames[0];
         const ws = wb.Sheets[wsname];
         const dataRows = XLSX.utils.sheet_to_json(ws, { header: 1 });
 
         if (!dataRows || dataRows.length < 1) {
           setBulkExcelBridesError(isRtl ? 'الملف فارغ.' : 'File is empty.');
+          return;
+        }
+        if (dataRows.length - 1 > MAX_IMPORT_ROWS) {
+          setBulkExcelBridesError(isRtl ? `عدد الصفوف يتجاوز الحد المسموح (${MAX_IMPORT_ROWS} صف).` : `Row count exceeds the ${MAX_IMPORT_ROWS} row limit.`);
           return;
         }
 
@@ -613,7 +649,7 @@ export default function MassWeddingDashboard({
         setBulkExcelBridesError(isRtl ? 'حدث خطأ أثناء قراءة الملف. تأكد من الصيغة الصحيحة.' : 'Error reading file.');
       }
     };
-    reader.readAsBinaryString(file);
+    reader.readAsArrayBuffer(file);
   };
 
   const handleConfirmBulkImportBrides = () => {
@@ -691,17 +727,26 @@ export default function MassWeddingDashboard({
     setBulkExcelError('');
     setBulkExcelCommittees([]);
 
+    const fileError = validateSpreadsheetFile(file, isRtl);
+    if (fileError) {
+      setBulkExcelError(fileError);
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
-        const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary' });
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
         const wsname = wb.SheetNames[0];
         const ws = wb.Sheets[wsname];
         const dataRows = XLSX.utils.sheet_to_json(ws, { header: 1 });
 
         if (!dataRows || dataRows.length < 1) {
           setBulkExcelError(isRtl ? 'الملف فارغ.' : 'File is empty.');
+          return;
+        }
+        if (dataRows.length - 1 > MAX_IMPORT_ROWS) {
+          setBulkExcelError(isRtl ? `عدد الصفوف يتجاوز الحد المسموح (${MAX_IMPORT_ROWS} صف).` : `Row count exceeds the ${MAX_IMPORT_ROWS} row limit.`);
           return;
         }
 
@@ -759,7 +804,7 @@ export default function MassWeddingDashboard({
         setBulkExcelError(isRtl ? 'تعذر قراءة الملف. يرجى التأكد من صيغة الملف (.xlsx أو .csv).' : 'Failed to parse file.');
       }
     };
-    reader.readAsBinaryString(file);
+    reader.readAsArrayBuffer(file);
   };
 
   const handleConfirmBulkImport = () => {
@@ -780,7 +825,24 @@ export default function MassWeddingDashboard({
   };
 
   const handleDownloadBulkCommitteesSampleCsv = () => {
-    const csvContent = "\uFEFFاسم اللجنة,مشرف اللجنة,رقم الهاتف,عدد المتطوعين\nلجنة الصالة (النساء),,,15\nلجنة السامان والتغسيل,,,20\nلجنة العقد,,,10\nلجنة توزيع العشاء,,,25\nلجنة النظام,,,30\nلجنة الفرش وساحة الزواج,,,20\nلجنة الماء البارد,,,12\nلجنة المغاسيل,,,8\nلجنة العرسان,,,10\nلجنة الذبح واللحوم,,,15\nلجنة طبخ الوليمة,,,18\nلجنة المسرح وتجهيزه,,,10\nلجنة الاعلام,,,8\nلجنة الصحة والاسعاف,,,6\n";
+    const rows = [
+      ['اسم اللجنة', 'مشرف اللجنة', 'رقم الهاتف', 'عدد المتطوعين'],
+      ['لجنة الصالة (النساء)', '', '', '15'],
+      ['لجنة السامان والتغسيل', '', '', '20'],
+      ['لجنة العقد', '', '', '10'],
+      ['لجنة توزيع العشاء', '', '', '25'],
+      ['لجنة النظام', '', '', '30'],
+      ['لجنة الفرش وساحة الزواج', '', '', '20'],
+      ['لجنة الماء البارد', '', '', '12'],
+      ['لجنة المغاسيل', '', '', '8'],
+      ['لجنة العرسان', '', '', '10'],
+      ['لجنة الذبح واللحوم', '', '', '15'],
+      ['لجنة طبخ الوليمة', '', '', '18'],
+      ['لجنة المسرح وتجهيزه', '', '', '10'],
+      ['لجنة الاعلام', '', '', '8'],
+      ['لجنة الصحة والاسعاف', '', '', '6'],
+    ];
+    const csvContent = '\uFEFF' + rows.map((r) => r.map(sanitizeCsvCell).join(',')).join('\n') + '\n';
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -896,17 +958,26 @@ export default function MassWeddingDashboard({
     setExcelError('');
     setExcelPreviewMembers([]);
 
+    const fileError = validateSpreadsheetFile(file, isRtl);
+    if (fileError) {
+      setExcelError(fileError);
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
-        const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary' });
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
         const wsname = wb.SheetNames[0];
         const ws = wb.Sheets[wsname];
         const dataRows = XLSX.utils.sheet_to_json(ws, { header: 1 });
 
         if (!dataRows || dataRows.length < 2) {
           setExcelError(isRtl ? 'الملف فارغ أو لا يحتوي على صفوف كافية.' : 'File is empty or missing rows.');
+          return;
+        }
+        if (dataRows.length - 1 > MAX_IMPORT_ROWS) {
+          setExcelError(isRtl ? `عدد الصفوف يتجاوز الحد المسموح (${MAX_IMPORT_ROWS} صف).` : `Row count exceeds the ${MAX_IMPORT_ROWS} row limit.`);
           return;
         }
 
@@ -948,7 +1019,7 @@ export default function MassWeddingDashboard({
         setExcelError(isRtl ? 'تعذر قراءة الملف. يرجى التأكد من صيغة الملف (.xlsx أو .csv).' : 'Failed to parse file.');
       }
     };
-    reader.readAsBinaryString(file);
+    reader.readAsArrayBuffer(file);
   };
 
   const handleConfirmImportExcel = (committeeId) => {
@@ -973,7 +1044,13 @@ export default function MassWeddingDashboard({
   };
 
   const handleDownloadSampleCsv = () => {
-    const csvContent = "\uFEFFالاسم,رقم الهاتف,الدور أو المهمة\nمحمد سالم باحميد,777123456,مسؤول ضيافة الساموار\nعمر خالد الكثيري,771987654,تنظيم ساحة العرس\nسعيد أحمد باوزير,770555444,عضو لجنة الاستقبال\n";
+    const rows = [
+      ['الاسم', 'رقم الهاتف', 'الدور أو المهمة'],
+      ['محمد سالم باحميد', '777123456', 'مسؤول ضيافة الساموار'],
+      ['عمر خالد الكثيري', '771987654', 'تنظيم ساحة العرس'],
+      ['سعيد أحمد باوزير', '770555444', 'عضو لجنة الاستقبال'],
+    ];
+    const csvContent = '\uFEFF' + rows.map((r) => r.map(sanitizeCsvCell).join(',')).join('\n') + '\n';
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1903,7 +1980,7 @@ export default function MassWeddingDashboard({
                       )}
                       {g.phone && (
                         <a
-                          href={`tel:${g.phone}`}
+                          href={`tel:${sanitizePhoneForTel(g.phone)}`}
                           className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 transition"
                         >
                           <Phone size={12} />
@@ -2202,7 +2279,7 @@ export default function MassWeddingDashboard({
                         </div>
                         {b.guardianPhone && (
                           <a
-                            href={`tel:${b.guardianPhone}`}
+                            href={`tel:${sanitizePhoneForTel(b.guardianPhone)}`}
                             className="bg-white text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 hover:bg-emerald-50 transition"
                           >
                             <Phone size={11} />
@@ -2222,7 +2299,7 @@ export default function MassWeddingDashboard({
                       )}
                       {b.phone && (
                         <a
-                          href={`tel:${b.phone}`}
+                          href={`tel:${sanitizePhoneForTel(b.phone)}`}
                           className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 transition"
                         >
                           <Phone size={12} />
@@ -2377,7 +2454,7 @@ export default function MassWeddingDashboard({
                       {activeCommittee.phone && (
                         <div className="flex items-center gap-1.5">
                           <a
-                            href={`tel:${activeCommittee.phone}`}
+                            href={`tel:${sanitizePhoneForTel(activeCommittee.phone)}`}
                             className="bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100 px-2.5 py-1.5 rounded-xl border border-emerald-400/30 font-bold flex items-center gap-1 transition"
                           >
                             <Phone size={12} />
@@ -2662,7 +2739,7 @@ export default function MassWeddingDashboard({
                             {member.phone && (
                               <>
                                 <a
-                                  href={`tel:${member.phone}`}
+                                  href={`tel:${sanitizePhoneForTel(member.phone)}`}
                                   className="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition"
                                   title={isRtl ? 'اتصال هاتف' : 'Call'}
                                 >
@@ -3035,7 +3112,7 @@ export default function MassWeddingDashboard({
 
                             {com.phone && (
                               <a
-                                href={`tel:${com.phone}`}
+                                href={`tel:${sanitizePhoneForTel(com.phone)}`}
                                 onClick={(e) => e.stopPropagation()}
                                 className="flex items-center gap-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1.5 rounded-xl font-bold transition"
                               >

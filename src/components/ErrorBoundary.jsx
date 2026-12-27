@@ -49,7 +49,7 @@ export default class ErrorBoundary extends React.Component {
               قد يكون ذلك بسبب نسخة قديمة مخزنة في متصفحك أو انقطاع في الاتصال. اضغط على الزر أدناه لتحديث النسخة ومسح الذاكرة المؤقتة.
             </p>
 
-            {this.state.error && (
+            {import.meta.env.DEV && this.state.error && (
               <div className="bg-red-50 text-red-700 text-xs p-3 rounded-xl text-left mb-6 font-mono overflow-auto max-h-32 border border-red-100" dir="ltr">
                 {this.state.error.toString()}
               </div>

@@ -24,6 +24,14 @@ import {
   decodeCommitteePortalData,
   fetchCommitteeFromPublicFirestore,
   syncCommitteeToPublicFirestore,
+  MAX_IMPORT_FILE_BYTES,
+  MAX_IMPORT_ROWS,
+  isSafeImageUrl,
+  sanitizePhoneForTel,
+  getWeddingCacheKey,
+  getMassWeddingCacheKey,
+  getCommitteeCacheKey,
+  clearUserLocalCaches,
 } from './utils/portalHelpers';
 import { dict } from "./locales/dictionary";
 
@@ -109,6 +117,7 @@ export default function App() {
 
   // دالة تسجيل الخروج
   const handleLogout = async () => {
+    const currentUid = user?.uid || auth.currentUser?.uid || null;
     try {
       await signOut(auth); // تسجيل الخروج من Firebase
 
@@ -131,7 +140,8 @@ export default function App() {
         bio: ''
       });
 
-      // مسح حالة الجلسة دون مسح ذاكرة التخزين المحلية للحساب
+      // مسح جميع الكاش المحلي الخاص بالمستخدم وحالة الجلسة
+      clearUserLocalCaches(currentUid);
       sessionStorage.clear();
 
     } catch (error) {
@@ -222,7 +232,7 @@ export default function App() {
   const [isPublicPortalLoading, setIsPublicPortalLoading] = useState(false);
 
   // --- دوال التخزين المحلي الآمن لضمان عدم اختفاء البيانات ---
-  const getCacheKey = (uid) => `zawwijoona_wedding_cache_${uid}`;
+  const getCacheKey = (uid) => getWeddingCacheKey(uid);
 
   const loadLocalCache = (uid) => {
     try {
@@ -263,14 +273,17 @@ export default function App() {
       }
     }
 
-    // 2. التحقق من التخزين المحلي إن وُجد
-    try {
-      const directCached = localStorage.getItem(`maraseem_com_${comId}`);
-      if (directCached) {
-        setPublicPortalCommittee(JSON.parse(directCached));
-        return;
-      }
-    } catch (e) { }
+    // 2. التحقق من التخزين المحلي المرتبط بنفس المستخدم فقط إن وُجد
+    const currentUid = auth.currentUser?.uid;
+    if (currentUid) {
+      try {
+        const directCached = localStorage.getItem(getCommitteeCacheKey(currentUid, comId));
+        if (directCached) {
+          setPublicPortalCommittee(JSON.parse(directCached));
+          return;
+        }
+      } catch (e) { }
+    }
 
     // 3. الجلب السحابي المباشر من مسار اللجان العامة
     let isMounted = true;
@@ -281,9 +294,12 @@ export default function App() {
         if (isMounted) {
           if (data) {
             setPublicPortalCommittee(data);
-            try {
-              localStorage.setItem(`maraseem_com_${comId}`, JSON.stringify(data));
-            } catch (e) { }
+            const activeUid = auth.currentUser?.uid;
+            if (activeUid) {
+              try {
+                localStorage.setItem(getCommitteeCacheKey(activeUid, comId), JSON.stringify(data));
+              } catch (e) { }
+            }
           }
           setIsPublicPortalLoading(false);
         }
@@ -314,7 +330,10 @@ export default function App() {
     if (data.massWeddingData) {
       setMassWeddingData(data.massWeddingData);
       try {
-        localStorage.setItem('maraseem_latest_mass_wedding_data', JSON.stringify(data.massWeddingData));
+        const activeUid = auth.currentUser?.uid;
+        if (activeUid) {
+          localStorage.setItem(getMassWeddingCacheKey(activeUid), JSON.stringify(data.massWeddingData));
+        }
         (data.massWeddingData.committees || []).forEach((com) => {
           syncCommitteeToPublicFirestore(db, com, data.massWeddingData.info);
         });
@@ -390,9 +409,13 @@ export default function App() {
             applyUserData(data);
             updateLocalCache(user.uid, data);
             setFirestorePermissionError(false);
-            console.log("تم استرجاع جميع البيانات بنجاح من فايربيس! 📥🎯", data);
+            if (import.meta.env.DEV) {
+              console.log("تم استرجاع جميع البيانات بنجاح من فايربيس! 📥🎯", data);
+            }
           } else {
-            console.log("المستخدم جديد على السيرفر.");
+            if (import.meta.env.DEV) {
+              console.log("المستخدم جديد على السيرفر.");
+            }
             // إذا كان المستخدم جديد على السيرفر لكنه يملك بيانات محلياً (مثلاً فشل الحفظ سابقاً)، ارفعها الآن
             if (cached) {
               try {
@@ -440,17 +463,22 @@ export default function App() {
 
   const handleUpdateMassWeddingData = async (newMassData) => {
     setMassWeddingData(newMassData);
+    const activeUid = user?.uid || auth.currentUser?.uid;
     try {
-      localStorage.setItem('maraseem_latest_mass_wedding_data', JSON.stringify(newMassData));
-      // نشر ومزامنة كل لجنة سحابياً للقراءة العامة ومحلياً
+      if (activeUid) {
+        localStorage.setItem(getMassWeddingCacheKey(activeUid), JSON.stringify(newMassData));
+      }
+      // نشر ومزامنة كل لجنة سحابياً للقراءة العامة ومحلياً بحساب المستخدم
       (newMassData.committees || []).forEach((com) => {
         try {
-          localStorage.setItem(`maraseem_com_${com.id}`, JSON.stringify({
-            ...com,
-            weddingTitle: newMassData.info?.title,
-            weddingDate: newMassData.info?.date,
-            organizer: newMassData.info?.organizer,
-          }));
+          if (activeUid) {
+            localStorage.setItem(getCommitteeCacheKey(activeUid, com.id), JSON.stringify({
+              ...com,
+              weddingTitle: newMassData.info?.title,
+              weddingDate: newMassData.info?.date,
+              organizer: newMassData.info?.organizer,
+            }));
+          }
           syncCommitteeToPublicFirestore(db, com, newMassData.info);
         } catch (err) {
           console.warn(err);
@@ -610,7 +638,9 @@ export default function App() {
       priceEstimate: customData.agreedCost || '',
       status: customData.status || 'confirmed',
       notes: customData.notes || '',
-      image: customData.image || 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
+      image: (customData.image && isSafeImageUrl(customData.image))
+        ? customData.image.trim()
+        : 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
       addedAt: new Date().toLocaleDateString(isRtl ? 'ar-EG' : 'en-US')
     };
     const updated = [newService, ...bookedServices];
@@ -701,7 +731,9 @@ export default function App() {
         const userDocRef = doc(db, 'users', user.uid);
         await setDoc(userDocRef, setupPayload, { merge: true });
         setFirestorePermissionError(false);
-        console.log("تم حفظ بيانات الزفاف بنجاح في السيرفر!");
+        if (import.meta.env.DEV) {
+          console.log("تم حفظ بيانات الزفاف بنجاح في السيرفر!");
+        }
       } catch (error) {
         if (error?.code === 'permission-denied') {
           setFirestorePermissionError(true);
@@ -993,93 +1025,104 @@ export default function App() {
 
     const handleFileUpload = (event) => {
       const file = event.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const text = e.target.result;
-          const lines = text.split('\n').filter(line => line.trim() !== '');
-          if (lines.length <= 1) return; // No data or just header
-
-          // Get headers and normalize them
-          const quoteRegex = /^"|"$/g;
-          const headers = lines[0].split(',').map(h => h.trim().replace(quoteRegex, ''));
-          const parsedGuests = [];
-
-          // Smart finding of column indices based on common Arabic/English headers
-          const nameKey = headers.find(h => ['name', 'Name', 'الاسم', 'اسم العائلة', 'اسم الضيف'].includes(h));
-          const sideKey = headers.find(h => ['side', 'Side', 'الجهة', 'إجراء', 'القرابة'].includes(h));
-          const accKey = headers.find(h => ['accompanying', 'Accompanying', 'المرافقين', 'عدد المرافقين', 'المرافقون'].includes(h));
-          const menKey = headers.find(h => ['men', 'Men', 'رجال', 'المرافقين رجال', 'مرافقين رجال', 'مرافقين (رجال)', 'عدد الرجال'].includes(h));
-          const womenKey = headers.find(h => ['women', 'Women', 'نساء', 'المرافقين نساء', 'مرافقات', 'مرافقات نساء', 'مرافقين (نساء)', 'عدد النساء'].includes(h));
-          const genderKey = headers.find(h => ['gender', 'Gender', 'النوع', 'الجنس', 'صفة الممثل'].includes(h));
-
-          for (let i = 1; i < lines.length; i++) {
-            const currentLine = lines[i].split(',').map(val => val.trim().replace(quoteRegex, ''));
-            if (currentLine.length === 0 || (currentLine.length === 1 && currentLine[0] === '')) continue;
-
-            const row = {};
-            headers.forEach((header, index) => {
-              row[header] = currentLine[index] !== undefined ? currentLine[index] : '';
-            });
-
-            // Fallback to first column if name key is missing
-            const guestName = (nameKey ? row[nameKey] : currentLine[0]) || '';
-
-            // Skip if name is empty or it's a "Total" row
-            if (!guestName || guestName.includes('الإجمالي') || guestName.includes('Total') || guestName.includes('المجموع')) continue;
-
-            // Fallback to third column if side key is missing
-            let rawSide = (sideKey ? row[sideKey] : currentLine[2]) || '';
-            let mappedSide = 'groomSide'; // Default to groom side
-            if (rawSide.includes('عروس') || rawSide.toLowerCase().includes('bride')) {
-              mappedSide = 'brideSide';
-            }
-
-            let rawMen = menKey ? row[menKey] : '';
-            let rawWomen = womenKey ? row[womenKey] : '';
-            let rawAcc = accKey ? row[accKey] : currentLine[1];
-
-            let parsedMen = parseInt(rawMen, 10);
-            let parsedWomen = parseInt(rawWomen, 10);
-            let parsedAcc = parseInt(rawAcc, 10);
-            if (isNaN(parsedAcc)) parsedAcc = 0;
-
-            if (isNaN(parsedMen) && isNaN(parsedWomen)) {
-              parsedMen = parsedAcc;
-              parsedWomen = 0;
-            } else {
-              if (isNaN(parsedMen)) parsedMen = 0;
-              if (isNaN(parsedWomen)) parsedWomen = 0;
-              parsedAcc = parsedMen + parsedWomen;
-            }
-
-            let rawGender = (genderKey ? row[genderKey] : '').trim().toLowerCase();
-            let mappedGender = 'male';
-            if (rawGender.includes('أنثى') || rawGender.includes('انثى') || rawGender.includes('امرأة') || rawGender.includes('سيدة') || rawGender.includes('female')) {
-              mappedGender = 'female';
-            }
-
-            parsedGuests.push({
-              id: Date.now() + i,
-              name: guestName,
-              side: mappedSide,
-              gender: mappedGender,
-              menAccompanying: parsedMen,
-              womenAccompanying: parsedWomen,
-              accompanying: parsedAcc,
-              status: 'pending'
-            });
-          }
-          setGuests(prev => {
-            const updated = [...prev, ...parsedGuests];
-            saveUserField('guests', updated);
-            return updated;
-          });
-          // Clear the input so the same file can be selected again
-          event.target.value = null;
-        };
-        reader.readAsText(file);
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.csv') || file.size > MAX_IMPORT_FILE_BYTES) {
+        alert(isRtl ? 'يرجى اختيار ملف CSV صالح بحجم لا يتجاوز 5 ميجابايت.' : 'Please select a valid CSV file under 5 MB.');
+        event.target.value = null;
+        return;
       }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = String(e.target.result || '');
+        const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+        if (lines.length <= 1) return; // No data or just header
+        if (lines.length - 1 > MAX_IMPORT_ROWS) {
+          alert(isRtl ? `عدد الصفوف يتجاوز الحد المسموح (${MAX_IMPORT_ROWS} صف).` : `Row count exceeds the maximum limit (${MAX_IMPORT_ROWS} rows).`);
+          event.target.value = null;
+          return;
+        }
+
+        // Get headers and normalize them
+        const quoteRegex = /^"|"$/g;
+        const headers = lines[0].split(',').map(h => h.trim().replace(quoteRegex, ''));
+        const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
+        const parsedGuests = [];
+
+        // Smart finding of column indices based on common Arabic/English headers
+        const nameKey = headers.find(h => ['name', 'Name', 'الاسم', 'اسم العائلة', 'اسم الضيف'].includes(h));
+        const sideKey = headers.find(h => ['side', 'Side', 'الجهة', 'إجراء', 'القرابة'].includes(h));
+        const accKey = headers.find(h => ['accompanying', 'Accompanying', 'المرافقين', 'عدد المرافقين', 'المرافقون'].includes(h));
+        const menKey = headers.find(h => ['men', 'Men', 'رجال', 'المرافقين رجال', 'مرافقين رجال', 'مرافقين (رجال)', 'عدد الرجال'].includes(h));
+        const womenKey = headers.find(h => ['women', 'Women', 'نساء', 'المرافقين نساء', 'مرافقات', 'مرافقات نساء', 'مرافقين (نساء)', 'عدد النساء'].includes(h));
+        const genderKey = headers.find(h => ['gender', 'Gender', 'النوع', 'الجنس', 'صفة الممثل'].includes(h));
+
+        for (let i = 1; i < lines.length; i++) {
+          const currentLine = lines[i].split(',').map(val => val.trim().replace(quoteRegex, ''));
+          if (currentLine.length === 0 || (currentLine.length === 1 && currentLine[0] === '')) continue;
+
+          const row = new Map();
+          headers.forEach((header, index) => {
+            if (!header || forbiddenKeys.has(header)) return;
+            row.set(header, currentLine[index] !== undefined ? currentLine[index] : '');
+          });
+
+          // Fallback to first column if name key is missing
+          const guestName = ((nameKey ? row.get(nameKey) : currentLine[0]) || '').slice(0, 200);
+
+          // Skip if name is empty or it's a "Total" row
+          if (!guestName || guestName.includes('الإجمالي') || guestName.includes('Total') || guestName.includes('المجموع')) continue;
+
+          // Fallback to third column if side key is missing
+          let rawSide = (sideKey ? row.get(sideKey) : currentLine[2]) || '';
+          let mappedSide = 'groomSide'; // Default to groom side
+          if (rawSide.includes('عروس') || rawSide.toLowerCase().includes('bride')) {
+            mappedSide = 'brideSide';
+          }
+
+          let rawMen = menKey ? row.get(menKey) : '';
+          let rawWomen = womenKey ? row.get(womenKey) : '';
+          let rawAcc = accKey ? row.get(accKey) : currentLine[1];
+
+          let parsedMen = parseInt(rawMen, 10);
+          let parsedWomen = parseInt(rawWomen, 10);
+          let parsedAcc = parseInt(rawAcc, 10);
+          if (isNaN(parsedAcc)) parsedAcc = 0;
+
+          if (isNaN(parsedMen) && isNaN(parsedWomen)) {
+            parsedMen = parsedAcc;
+            parsedWomen = 0;
+          } else {
+            if (isNaN(parsedMen)) parsedMen = 0;
+            if (isNaN(parsedWomen)) parsedWomen = 0;
+            parsedAcc = parsedMen + parsedWomen;
+          }
+
+          let rawGender = (genderKey ? row.get(genderKey) : '').trim().toLowerCase();
+          let mappedGender = 'male';
+          if (rawGender.includes('أنثى') || rawGender.includes('انثى') || rawGender.includes('امرأة') || rawGender.includes('سيدة') || rawGender.includes('female')) {
+            mappedGender = 'female';
+          }
+
+          parsedGuests.push({
+            id: Date.now() + i,
+            name: guestName,
+            side: mappedSide,
+            gender: mappedGender,
+            menAccompanying: parsedMen,
+            womenAccompanying: parsedWomen,
+            accompanying: parsedAcc,
+            status: 'pending'
+          });
+        }
+        setGuests(prev => {
+          const updated = [...prev, ...parsedGuests];
+          saveUserField('guests', updated);
+          return updated;
+        });
+        // Clear the input so the same file can be selected again
+        event.target.value = null;
+      };
+      reader.readAsText(file);
     };
 
     const totalGroomSide = guests.filter(g => g.side === 'groomSide').reduce((sum, g) => sum + getGuestStats(g).total, 0);
@@ -1604,7 +1647,7 @@ export default function App() {
                             </a>
 
                             <a
-                              href={`tel:${item.phone}`}
+                              href={`tel:${sanitizePhoneForTel(item.phone)}`}
                               className="border border-gray-200 hover:border-amber-500 hover:bg-amber-50 text-gray-700 hover:text-amber-800 p-2.5 rounded-xl transition flex items-center justify-center"
                               title={t.callPhone}
                             >
@@ -1700,7 +1743,7 @@ export default function App() {
                         className="bg-white rounded-3xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4"
                       >
                         <div className="flex gap-4">
-                          {booking.image && (
+                          {booking.image && isSafeImageUrl(booking.image) && (
                             <img
                               src={booking.image}
                               alt={booking.name}
@@ -1781,7 +1824,7 @@ export default function App() {
                             )}
                             {booking.phone && (
                               <a
-                                href={`tel:${booking.phone}`}
+                                href={`tel:${sanitizePhoneForTel(booking.phone)}`}
                                 className="bg-gray-50 text-gray-700 hover:bg-amber-500 hover:text-white px-2.5 py-1.5 rounded-xl text-xs transition border border-gray-200"
                               >
                                 <Phone size={14} />
@@ -1824,20 +1867,21 @@ export default function App() {
       resolvedCommittee = findInList(massWeddingData?.committees);
     }
 
-    // 3. فحص التخزين المباشر للجنة
-    if (!resolvedCommittee && portalCommitteeId) {
+    // 3. فحص التخزين المباشر للجنة للمستخدم الحالي فقط
+    const activeUid = user?.uid || auth.currentUser?.uid;
+    if (!resolvedCommittee && portalCommitteeId && activeUid) {
       try {
-        const directCom = localStorage.getItem(`maraseem_com_${portalCommitteeId}`);
+        const directCom = localStorage.getItem(getCommitteeCacheKey(activeUid, portalCommitteeId));
         if (directCom) {
           resolvedCommittee = JSON.parse(directCom);
         }
       } catch (e) { }
     }
 
-    // 4. فحص كاش العرس الجماعي
-    if (!resolvedCommittee && portalCommitteeId) {
+    // 4. فحص كاش العرس الجماعي للمستخدم الحالي فقط
+    if (!resolvedCommittee && portalCommitteeId && activeUid) {
       try {
-        const cached = localStorage.getItem('maraseem_latest_mass_wedding_data');
+        const cached = localStorage.getItem(getMassWeddingCacheKey(activeUid));
         if (cached) {
           const parsed = JSON.parse(cached);
           resolvedCommittee = (parsed?.committees || []).find((c) => c.id === portalCommitteeId);
@@ -1897,7 +1941,9 @@ export default function App() {
   // Auth check
   const handleAuthSuccess = () => {
     // بعد تسجيل الدخول بنجاح، أعد توجيه المستخدم إلى شاشة اختيار الوضع (عرس فردي أو جماعي)
-    console.log('تم تسجيل الدخول بنجاح، جاري إعادة التوجيه...');
+    if (import.meta.env.DEV) {
+      console.log('تم تسجيل الدخول بنجاح، جاري إعادة التوجيه...');
+    }
     setUser(auth.currentUser);
   };
   if (!user) {

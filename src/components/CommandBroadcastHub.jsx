@@ -21,7 +21,26 @@ import {
   Eye,
   RefreshCw,
 } from 'lucide-react';
-import { generateCommitteePortalUrl } from '../utils/portalHelpers';
+import {
+  generateCommitteePortalUrl,
+  getBroadcastTemplatesCacheKey,
+  sanitizePhoneForTel,
+} from '../utils/portalHelpers';
+import { auth } from '../firebase';
+
+function parseValidatedTemplates(raw) {
+  if (!Array.isArray(raw) || raw.length === 0) return DEFAULT_TEMPLATES;
+  const valid = raw
+    .slice(0, 50)
+    .filter((t) => t && typeof t === 'object' && !Array.isArray(t) && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.text === 'string')
+    .map((t) => ({
+      id: t.id.slice(0, 100),
+      title: t.title.slice(0, 200),
+      category: typeof t.category === 'string' ? t.category.slice(0, 100) : '',
+      text: t.text.slice(0, 4000),
+    }));
+  return valid.length > 0 ? valid : DEFAULT_TEMPLATES;
+}
 
 const DEFAULT_TEMPLATES = [
   {
@@ -82,9 +101,11 @@ export default function CommandBroadcastHub({
   isRtl = true,
 }) {
   const [templates, setTemplates] = useState(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return DEFAULT_TEMPLATES;
     try {
-      const saved = localStorage.getItem('maraseem_broadcast_templates');
-      return saved ? JSON.parse(saved) : DEFAULT_TEMPLATES;
+      const saved = localStorage.getItem(getBroadcastTemplatesCacheKey(uid));
+      return saved ? parseValidatedTemplates(JSON.parse(saved)) : DEFAULT_TEMPLATES;
     } catch {
       return DEFAULT_TEMPLATES;
     }
@@ -104,11 +125,13 @@ export default function CommandBroadcastHub({
   const [newTemplateCategory, setNewTemplateCategory] = useState('');
   const [newTemplateText, setNewTemplateText] = useState('');
 
-  // Save custom templates to localStorage
+  // Save custom templates to user-scoped localStorage
   const saveTemplates = (newTemplatesList) => {
     setTemplates(newTemplatesList);
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
     try {
-      localStorage.setItem('maraseem_broadcast_templates', JSON.stringify(newTemplatesList));
+      localStorage.setItem(getBroadcastTemplatesCacheKey(uid), JSON.stringify(newTemplatesList));
     } catch (e) {
       console.error('Failed to save templates to localStorage:', e);
     }
@@ -162,7 +185,7 @@ export default function CommandBroadcastHub({
 
     const text = formatMessageForCommittee(messageBody, com);
     const waUrl = `https://wa.me/${phoneClean}?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, '_blank');
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
 
     // Mark as sent
     setSentLog((prev) => ({
@@ -595,7 +618,7 @@ export default function CommandBroadcastHub({
                             {com.phone ? (
                               <>
                                 <a
-                                  href={`tel:${com.phone}`}
+                                  href={`tel:${sanitizePhoneForTel(com.phone)}`}
                                   className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition"
                                   title="اتصال هاتفي بالمشرف"
                                 >

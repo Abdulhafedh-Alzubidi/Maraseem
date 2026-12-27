@@ -22,7 +22,7 @@ import {
   Printer,
   FileImage,
 } from 'lucide-react';
-import { downloadDataUrlAsBlob } from '../utils/portalHelpers';
+import { downloadDataUrlAsBlob, sanitizePhoneForTel } from '../utils/portalHelpers';
 
 export default function CommitteePortalView({
   committee,
@@ -206,78 +206,95 @@ export default function CommitteePortalView({
   const handlePrintBadge = () => {
     const printWindow = window.open('', '_blank', 'width=650,height=800');
     if (!printWindow) return;
+    printWindow.opener = null;
 
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html dir="rtl">
-        <head>
-          <title>طباعة بطاقة المتطوع: ${committee.name}</title>
-          <style>
-            body { font-family: system-ui, -apple-system, sans-serif; text-align: center; padding: 25px; background: #f8fafc; }
-            .badge-card {
-              max-width: 420px;
-              margin: 0 auto;
-              background: #0f172a;
-              color: white;
-              border: 3px solid #f59e0b;
-              border-radius: 24px;
-              padding: 24px;
-              box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-            }
-            .header-org { color: #f59e0b; font-size: 14px; font-weight: bold; }
-            .header-title { color: white; font-size: 20px; font-weight: 900; margin-top: 4px; }
-            .approved-pill {
-              display: inline-block;
-              margin: 15px auto;
-              background: rgba(16, 185, 129, 0.2);
-              border: 1px solid #10b981;
-              color: #34d399;
-              padding: 6px 16px;
-              border-radius: 20px;
-              font-size: 13px;
-              font-weight: bold;
-            }
-            .team-name { color: #fde047; font-size: 26px; font-weight: 900; margin: 10px 0; }
-            .lead-box {
-              background: rgba(255,255,255,0.06);
-              border: 1px solid rgba(255,255,255,0.15);
-              border-radius: 16px;
-              padding: 12px;
-              margin: 15px 0;
-            }
-            .lead-name { font-size: 18px; font-weight: bold; color: white; margin-top: 4px; }
-            .footer-info { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; font-size: 11px; color: #94a3b8; }
-            @media print {
-              body { background: white; padding: 0; }
-              .badge-card { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="badge-card">
-            <div class="header-org">${weddingTitle}</div>
-            <div class="header-title">${organizer}</div>
-            <div class="approved-pill">⭐ متطوع ميداني معتمد</div>
-            <div style="font-size: 13px; color: #cbd5e1;">عضو رسمي في</div>
-            <div class="team-name">${committee.name}</div>
-            ${committee.location ? '<div style="font-size: 13px; color: #93c5fd;">📍 ' + committee.location + '</div>' : ''}
-            <div class="lead-box">
-              <div style="font-size: 11px; color: #f59e0b; font-weight: bold;">المشرف المسؤول:</div>
-              <div class="lead-name">${committee.leader || 'مشرف اللجنة'}</div>
-              ${committee.phone ? '<div style="font-size: 12px; color: #cbd5e1; direction: ltr;">' + committee.phone + '</div>' : ''}
-            </div>
-            <div class="footer-info">
-              <div>كود التحقق: ${committee.id || 'MAR-VOL-01'}</div>
-              <div style="margin-top: 4px;">صالحة طوال أيام الفعالية</div>
-            </div>
-          </div>
-          <script>
-            window.onload = function() { window.print(); }
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
+    const pDoc = printWindow.document;
+    pDoc.documentElement.setAttribute('dir', 'rtl');
+    pDoc.title = `طباعة بطاقة المتطوع: ${committee.name || ''}`;
+    pDoc.head.replaceChildren();
+    pDoc.body.replaceChildren();
+
+    const style = pDoc.createElement('style');
+    style.textContent = `
+      body { font-family: system-ui, -apple-system, sans-serif; text-align: center; padding: 25px; background: #f8fafc; }
+      .badge-card {
+        max-width: 420px;
+        margin: 0 auto;
+        background: #0f172a;
+        color: white;
+        border: 3px solid #f59e0b;
+        border-radius: 24px;
+        padding: 24px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+      }
+      .header-org { color: #f59e0b; font-size: 14px; font-weight: bold; }
+      .header-title { color: white; font-size: 20px; font-weight: 900; margin-top: 4px; }
+      .approved-pill {
+        display: inline-block;
+        margin: 15px auto;
+        background: rgba(16, 185, 129, 0.2);
+        border: 1px solid #10b981;
+        color: #34d399;
+        padding: 6px 16px;
+        border-radius: 20px;
+        font-size: 13px;
+        font-weight: bold;
+      }
+      .member-label { font-size: 13px; color: #cbd5e1; }
+      .team-name { color: #fde047; font-size: 26px; font-weight: 900; margin: 10px 0; }
+      .location-text { font-size: 13px; color: #93c5fd; }
+      .lead-box {
+        background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 16px;
+        padding: 12px;
+        margin: 15px 0;
+      }
+      .lead-label { font-size: 11px; color: #f59e0b; font-weight: bold; }
+      .lead-name { font-size: 18px; font-weight: bold; color: white; margin-top: 4px; }
+      .lead-phone { font-size: 12px; color: #cbd5e1; direction: ltr; }
+      .footer-info { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; font-size: 11px; color: #94a3b8; }
+      .footer-valid { margin-top: 4px; }
+      @media print {
+        body { background: white; padding: 0; }
+        .badge-card { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      }
+    `;
+    pDoc.head.appendChild(style);
+
+    const makeEl = (tag, className, text) => {
+      const el = pDoc.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined) el.textContent = text;
+      return el;
+    };
+
+    const card = makeEl('div', 'badge-card');
+    card.appendChild(makeEl('div', 'header-org', weddingTitle || ''));
+    card.appendChild(makeEl('div', 'header-title', organizer || ''));
+    card.appendChild(makeEl('div', 'approved-pill', '⭐ متطوع ميداني معتمد'));
+    card.appendChild(makeEl('div', 'member-label', 'عضو رسمي في'));
+    card.appendChild(makeEl('div', 'team-name', committee.name || ''));
+    if (committee.location) {
+      card.appendChild(makeEl('div', 'location-text', `📍 ${committee.location}`));
+    }
+
+    const leadBox = makeEl('div', 'lead-box');
+    leadBox.appendChild(makeEl('div', 'lead-label', 'المشرف المسؤول:'));
+    leadBox.appendChild(makeEl('div', 'lead-name', committee.leader || 'مشرف اللجنة'));
+    if (committee.phone) {
+      leadBox.appendChild(makeEl('div', 'lead-phone', committee.phone));
+    }
+    card.appendChild(leadBox);
+
+    const footer = makeEl('div', 'footer-info');
+    footer.appendChild(makeEl('div', '', `كود التحقق: ${committee.id || 'MAR-VOL-01'}`));
+    footer.appendChild(makeEl('div', 'footer-valid', 'صالحة طوال أيام الفعالية'));
+    card.appendChild(footer);
+
+    pDoc.body.appendChild(card);
+    printWindow.focus();
+    printWindow.print();
   };
 
   const members = committee.members || [];
@@ -295,7 +312,7 @@ export default function CommitteePortalView({
   const progressPct = localTasks.length > 0 ? Math.round((completedCount / localTasks.length) * 100) : 0;
 
   const supervisorPhoneClean = cleanPhone(committee.phone);
-  const supervisorCallLink = committee.phone ? `tel:${committee.phone}` : '#';
+  const supervisorCallLink = committee.phone ? `tel:${sanitizePhoneForTel(committee.phone)}` : '#';
   const supervisorWaLink = supervisorPhoneClean
     ? `https://wa.me/${supervisorPhoneClean}?text=${encodeURIComponent(
         `السلام عليكم أخي المشرف ${committee.leader || ''}، أنا عضو في لجنتكم (${committee.name}) في الميدان.`
@@ -639,7 +656,7 @@ export default function CommitteePortalView({
                     {m.phone && (
                       <div className="flex items-center gap-1 shrink-0">
                         <a
-                          href={`tel:${m.phone}`}
+                          href={`tel:${sanitizePhoneForTel(m.phone)}`}
                           className="p-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs transition"
                           title="اتصال بالزميل"
                         >
@@ -674,7 +691,7 @@ export default function CommitteePortalView({
               </div>
             </div>
             <a
-              href={`tel:${emergencyPhone}`}
+              href={`tel:${sanitizePhoneForTel(emergencyPhone)}`}
               className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shrink-0 transition"
             >
               اتصال بالطوارئ
