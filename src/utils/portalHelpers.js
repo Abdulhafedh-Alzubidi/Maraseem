@@ -58,7 +58,22 @@ export function sanitizeCsvCell(value) {
 }
 
 export function getWeddingCacheKey(uid) {
-  return `zawwijoona_wedding_cache_${uid}`;
+  const key = `maraseem_wedding_cache_${uid}`;
+  // One-time migration from the pre-rename key so existing cached
+  // wedding data survives the Zawwijoona -> Maraseem rename.
+  try {
+    const legacyKey = `zawwijoona_wedding_cache_${uid}`;
+    const legacy = localStorage.getItem(legacyKey);
+    if (legacy !== null) {
+      if (localStorage.getItem(key) === null) {
+        localStorage.setItem(key, legacy);
+      }
+      localStorage.removeItem(legacyKey);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return key;
 }
 
 export function getMassWeddingCacheKey(uid) {
