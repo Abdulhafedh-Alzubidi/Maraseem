@@ -12,24 +12,22 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: true
       },
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'icon.svg'],
       manifest: {
         name: 'تطبيق مراسيم - لتخطيط الزفاف والمناسبات',
         short_name: 'مراسيم',
         description: 'مساعدك الشخصي لتخطيط زفافك ومراسيمه بكل تفاصيله',
-        theme_color: '#d97706',
-        background_color: '#fdfbf7',
+        theme_color: '#4A1226',
+        background_color: '#FAF6EB',
         display: 'standalone',
+        // Temporary burgundy/gold placeholder icon; the final logo is not
+        // chosen yet. The old zawwijoona PNG icons are no longer referenced
+        // and can be deleted with the final logo.
         icons: [
           {
-            src: '/icon-192x192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: '/icon-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
+            src: '/icon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
             purpose: 'any maskable'
           }
         ]

@@ -93,14 +93,14 @@ export default function CommitteePortalView({
 
     // Dark sleek badge card background
     const gradient = ctx.createLinearGradient(0, 0, 600, 800);
-    gradient.addColorStop(0, '#0f172a');
-    gradient.addColorStop(0.4, '#1e1b4b');
+    gradient.addColorStop(0, '#2E0A1A');
+    gradient.addColorStop(0.4, '#3D0F20');
     gradient.addColorStop(1, '#020617');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 600, 800);
 
     // Golden frame border
-    ctx.strokeStyle = '#f59e0b';
+    ctx.strokeStyle = '#D4A437';
     ctx.lineWidth = 6;
     ctx.strokeRect(20, 20, 560, 760);
 
@@ -109,12 +109,12 @@ export default function CommitteePortalView({
     ctx.strokeRect(28, 28, 544, 744);
 
     // Top Header Banner
-    ctx.fillStyle = '#f59e0b';
+    ctx.fillStyle = '#D4A437';
     ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(weddingTitle || 'العرس الجماعي الخيري', 300, 80);
 
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#A99B83';
     ctx.font = '16px system-ui, -apple-system, sans-serif';
     ctx.fillText(organizer || 'اللجنة العليا المنظمة', 300, 115);
 
@@ -147,7 +147,7 @@ export default function CommitteePortalView({
     ctx.fillText(committee.name || 'اللجنة الميدانية', 300, 310);
 
     if (committee.location) {
-      ctx.fillStyle = '#93c5fd';
+      ctx.fillStyle = '#E8C56E';
       ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
       ctx.fillText(`📍 موقع التمركز: ${committee.location}`, 300, 360);
     }
@@ -159,7 +159,7 @@ export default function CommitteePortalView({
     ctx.lineWidth = 1.5;
     ctx.strokeRect(80, 410, 440, 140);
 
-    ctx.fillStyle = '#f59e0b';
+    ctx.fillStyle = '#D4A437';
     ctx.font = 'bold 16px system-ui, -apple-system, sans-serif';
     ctx.fillText('المشرف الميداني المسؤول', 300, 445);
 
@@ -168,19 +168,19 @@ export default function CommitteePortalView({
     ctx.fillText(committee.leader || 'مشرف اللجنة', 300, 485);
 
     if (committee.phone) {
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#A99B83';
       ctx.font = 'bold 18px monospace';
       ctx.fillText(committee.phone, 300, 525);
     }
 
     // Security & Verification Details
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = '#7D7261';
     ctx.font = '15px system-ui, -apple-system, sans-serif';
     ctx.fillText(`كود التحقق: ${committee.id || 'MAR-VOL-01'}`, 300, 620);
     ctx.fillText('صالحة طوال أيام الفعالية وتخول حاملها المرور عبر النقاط المحددة', 300, 650);
 
     if (weddingDate) {
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = '#E0C4C8';
       ctx.font = '16px system-ui, -apple-system, sans-serif';
       ctx.fillText(`تاريخ الفعالية: ${weddingDate}`, 300, 690);
     }
@@ -211,14 +211,14 @@ export default function CommitteePortalView({
       .badge-card {
         max-width: 420px;
         margin: 0 auto;
-        background: #0f172a;
+        background: #2E0A1A;
         color: white;
-        border: 3px solid #f59e0b;
+        border: 3px solid #D4A437;
         border-radius: 24px;
         padding: 24px;
         box-shadow: 0 10px 25px rgba(0,0,0,0.3);
       }
-      .header-org { color: #f59e0b; font-size: 14px; font-weight: bold; }
+      .header-org { color: #D4A437; font-size: 14px; font-weight: bold; }
       .header-title { color: white; font-size: 20px; font-weight: 900; margin-top: 4px; }
       .approved-pill {
         display: inline-block;
@@ -231,9 +231,9 @@ export default function CommitteePortalView({
         font-size: 13px;
         font-weight: bold;
       }
-      .member-label { font-size: 13px; color: #cbd5e1; }
+      .member-label { font-size: 13px; color: #E0C4C8; }
       .team-name { color: #fde047; font-size: 26px; font-weight: 900; margin: 10px 0; }
-      .location-text { font-size: 13px; color: #93c5fd; }
+      .location-text { font-size: 13px; color: #E8C56E; }
       .lead-box {
         background: rgba(255,255,255,0.06);
         border: 1px solid rgba(255,255,255,0.15);
@@ -241,10 +241,10 @@ export default function CommitteePortalView({
         padding: 12px;
         margin: 15px 0;
       }
-      .lead-label { font-size: 11px; color: #f59e0b; font-weight: bold; }
+      .lead-label { font-size: 11px; color: #D4A437; font-weight: bold; }
       .lead-name { font-size: 18px; font-weight: bold; color: white; margin-top: 4px; }
-      .lead-phone { font-size: 12px; color: #cbd5e1; direction: ltr; }
-      .footer-info { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; font-size: 11px; color: #94a3b8; }
+      .lead-phone { font-size: 12px; color: #E0C4C8; direction: ltr; }
+      .footer-info { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; font-size: 11px; color: #A99B83; }
       .footer-valid { margin-top: 4px; }
       @media print {
         body { background: white; padding: 0; }

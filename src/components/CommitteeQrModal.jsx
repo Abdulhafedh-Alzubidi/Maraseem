@@ -44,7 +44,7 @@ export default function CommitteeQrModal({
       width: 360,
       margin: 1,
       color: {
-        dark: '#0f172a',
+        dark: '#2E0A1A',
         light: '#ffffff',
       },
       errorCorrectionLevel: 'M',
@@ -105,14 +105,14 @@ export default function CommitteeQrModal({
 
     // Top header banner
     const gradient = ctx.createLinearGradient(0, 0, 600, 0);
-    gradient.addColorStop(0, '#1d4ed8');
-    gradient.addColorStop(0.5, '#312e81');
-    gradient.addColorStop(1, '#0f172a');
+    gradient.addColorStop(0, '#4A1226');
+    gradient.addColorStop(0.5, '#651A36');
+    gradient.addColorStop(1, '#2E0A1A');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 600, 135);
 
     // Header text
-    ctx.fillStyle = '#fbbf24';
+    ctx.fillStyle = '#E8C56E';
     ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(weddingTitle || 'العرس الجماعي الخيري', 300, 48);
@@ -139,27 +139,27 @@ export default function CommitteeQrModal({
       // Supervisor info box
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(50, 565, 500, 110);
-      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeStyle = '#E0C4C8';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(50, 565, 500, 110);
 
-      ctx.fillStyle = '#b45309';
+      ctx.fillStyle = '#8F6A12';
       ctx.font = 'bold 15px system-ui, -apple-system, sans-serif';
       ctx.fillText('المشرف الميداني المسؤول', 300, 598);
 
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#2E0A1A';
       ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
       const leaderStr = `${committee.leader || 'مشرف اللجنة'}${committee.phone ? ' (' + committee.phone + ')' : ''}`;
       ctx.fillText(leaderStr, 300, 638);
 
       if (committee.location) {
-        ctx.fillStyle = '#64748b';
+        ctx.fillStyle = '#7D7261';
         ctx.font = '13px system-ui, -apple-system, sans-serif';
         ctx.fillText(`موقع التمركز: ${committee.location}`, 300, 662);
       }
 
       // Footer
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#A99B83';
       ctx.font = '12px system-ui, -apple-system, sans-serif';
       ctx.fillText('منظومة مراسيم الذكية لإدارة وتنظيم الأعراس الجماعية', 300, 725);
 
@@ -184,18 +184,18 @@ export default function CommitteeQrModal({
     const style = pDoc.createElement('style');
     style.textContent = `
       body { font-family: system-ui, -apple-system, sans-serif; text-align: center; padding: 30px; background: #fff; }
-      .card { max-width: 450px; margin: 0 auto; border: 2px solid #0f172a; border-radius: 20px; overflow: hidden; }
-      .header { background: #0f172a; color: white; padding: 20px; }
-      .title { color: #f59e0b; font-size: 16px; font-weight: bold; }
+      .card { max-width: 450px; margin: 0 auto; border: 2px solid #2E0A1A; border-radius: 20px; overflow: hidden; }
+      .header { background: #2E0A1A; color: white; padding: 20px; }
+      .title { color: #D4A437; font-size: 16px; font-weight: bold; }
       .name { font-size: 24px; font-weight: 900; margin-top: 5px; }
       .qr-wrap { padding: 25px; background: white; }
       .qr-wrap img { width: 260px; height: 260px; }
-      .qr-note { font-size: 12px; color: #64748b; margin-top: 10px; }
+      .qr-note { font-size: 12px; color: #7D7261; margin-top: 10px; }
       .meta { background: #f8fafc; padding: 15px; border-top: 1px solid #e2e8f0; }
       .meta p { margin: 5px 0; font-size: 14px; }
-      .lead-label { color: #b45309; font-weight: bold; font-size: 12px; }
-      .lead { font-weight: bold; color: #0f172a; font-size: 16px; }
-      .location { color: #64748b; }
+      .lead-label { color: #8F6A12; font-weight: bold; font-size: 12px; }
+      .lead { font-weight: bold; color: #2E0A1A; font-size: 16px; }
+      .location { color: #7D7261; }
       @media print {
         body { padding: 0; }
         button { display: none; }

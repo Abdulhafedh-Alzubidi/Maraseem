@@ -3025,7 +3025,7 @@ export default function MassWeddingDashboard({
                       <button
                         type="button"
                         onClick={() => handleLoadDefaultCommittees(true)}
-                        className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs sm:text-sm shadow-md transition"
+                        className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow-md transition"
                       >
                         <Sparkles size={18} />
                         <span>{isRtl ? '⚡ إدراج اللجان الافتراضية الـ 14 الآن' : 'Load 14 Default Committees'}</span>
@@ -3727,7 +3727,7 @@ export default function MassWeddingDashboard({
                     setEditingSupplyItem(null);
                     setShowAddSupplyModal(true);
                   }}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-black text-xs sm:text-sm rounded-2xl shadow-md transition"
+                  className="flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs sm:text-sm rounded-2xl shadow-md transition"
                 >
                   <Plus size={16} />
                   <span>{isRtl ? '➕ إضافة أول مادة أو مؤونة الآن' : 'Add First Supply Item'}</span>
